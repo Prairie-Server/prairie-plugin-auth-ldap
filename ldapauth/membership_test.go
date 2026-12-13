@@ -177,3 +177,52 @@ func TestGroupVisibilityProbeWidensExtensibleMatch(t *testing.T) {
 		t.Fatalf("probe filter = %q", got)
 	}
 }
+
+func TestGroupMembershipSkipsDuplicateIDs(t *testing.T) {
+	sess := &session{settings: &Settings{GroupSource: groupSourceMemberOf, MembershipAttribute: "memberOf", UserBaseDN: testPeople}}
+	upper, err := ldap.ParseDN("CN=Prairie-Users,OU=Groups,DC=example,DC=test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lower, err := ldap.ParseDN("cn=prairie-users,ou=groups,dc=example,dc=test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, reason, err := sess.groupMembership([]directoryGroup{{dn: upper, name: "Prairie-Users"}, {dn: lower, name: "prairie-users"}}, "")
+	if err != nil || reason != "" {
+		t.Fatalf("groupMembership err = %v, reason = %q", err, reason)
+	}
+	if want := []string{"cn=prairie-users,ou=groups,dc=example,dc=test"}; !slices.Equal(membershipIDs(m), want) {
+		t.Fatalf("ids = %v, want %v", membershipIDs(m), want)
+	}
+}
+
+func TestNormalizedDNFallsBackForUnparsableDN(t *testing.T) {
+	if got, want := normalizedDN("  Not=A=Valid,,DN  "), "not=a=valid,,dn"; got != want {
+		t.Fatalf("normalizedDN = %q, want %q", got, want)
+	}
+	if got, want := normalizedDN("OU=People,DC=Example"), "ou=people,dc=example"; got != want {
+		t.Fatalf("normalizedDN = %q, want %q", got, want)
+	}
+}
+
+func TestDNEqualFoldComparesRDNSize(t *testing.T) {
+	multi, err := ldap.ParseDN("cn=a+uid=b,dc=example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	single, err := ldap.ParseDN("cn=a,dc=example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	swapped, err := ldap.ParseDN("UID=B+CN=A,DC=Example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dnEqualFold(multi, single) {
+		t.Fatal("a multi-valued RDN matched a single-valued one")
+	}
+	if !dnEqualFold(multi, swapped) {
+		t.Fatal("reordered, differently cased multi-valued RDN did not match")
+	}
+}
