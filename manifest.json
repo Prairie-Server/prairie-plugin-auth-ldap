@@ -1,6 +1,6 @@
 {
   "plugin_id": "prairie.auth.ldap",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "checksum": "__CHECKSUM__",
   "prairie_api_version": "v1",
   "category": "Authentication",
@@ -49,7 +49,8 @@
         "password"
       ],
       "metadata": {
-        "connection_test": true
+        "connection_test": true,
+        "group_membership": true
       }
     },
     {
